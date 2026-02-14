@@ -1,6 +1,6 @@
-# ekf-hardware-validation FreeRTOS Sensor Bring-up
+# ekf-hardware-validation FreeRTOS Sensor + Actuator Bring-up
 
-FreeRTOS-based EK-TM4C123GXL starter with four integrated sensor pipelines.
+FreeRTOS-based EK-TM4C123GXL starter with integrated sensor pipelines and a rudder actuator sweep task.
 
 ## Clone With Submodules (Required)
 
@@ -15,6 +15,10 @@ git submodule update --init --recursive
 - `TMP102` (I2C): temperature
 - `SAM-M8Q` (UART1): NMEA (`RMC` + `GGA`) position/fix data
 
+## Included Actuators
+- `DS3218MG` rudder servo (PWM): slow sweep test task
+- Motor init slot reserved in actuator subsystem (`motor_init` stub)
+
 ## Hardware Wiring (EK-TM4C123GXL)
 
 ### MCU pin map
@@ -28,6 +32,7 @@ git submodule update --init --recursive
 - `SPI0 CS` (SD): `PA3`
 - `SPI0 MISO` (SD): `PA4`
 - `SPI0 MOSI` (SD): `PA5`
+- `Rudder servo PWM`: `PB6` (`M0PWM0`)
 
 ### Sensor connections
 - `ICM-20948`:
@@ -43,16 +48,27 @@ git submodule update --init --recursive
 - `VCC -> 3.3V`, `GND -> GND`, `TX -> PB0 (UART1 RX)`, `RX -> PB1 (UART1 TX)`
 - UART: `9600` baud
 
+### Actuator connections
+- `DS3218MG` rudder servo:
+- `Signal -> PB6 (M0PWM0)` from TM4C
+- `Servo V+ -> external 6.0V-6.8V BEC/UBEC` (do not use MCU 3.3V/5V rail)
+- `Servo GND -> power ground`, and tie that ground to TM4C `GND`
+- Recommended local rail decoupling near servo connector: `470uF-1000uF` electrolytic + `0.1uF` ceramic
+
 ### Shared bus notes
 - `ICM-20948`, `BMP384`, and `TMP102` share `I2C0`.
 - Ensure SDA/SCL pull-ups are present (`2.2k` to `10k` to `3.3V`).
 - SD card logging expects SPI wiring above and a FAT32-formatted card.
 
 ## Runtime Model
-- One FreeRTOS task per sensor.
-- One queue for normalized samples (`sensor_sample_t`).
-- One logger task writing sample output to UART0.
-- Logger task writes structured per-stream logs to FAT32 files under `logs/` when SD init succeeds.
+- Sensor subsystem:
+- one FreeRTOS task per sensor
+- one queue for normalized samples (`sensor_sample_t`)
+- one logger task writing sample output to UART0
+- logger task writes structured per-stream logs to FAT32 files under `logs/` when SD init succeeds
+- Actuator subsystem:
+- explicit `motor_init` and `servo_init` during startup
+- one FreeRTOS rudder task that sweeps DS3218MG slowly between configured angles
 - Static allocation only (tasks + queue).
 - I2C0 transactions are blocking and mutex-protected in task context.
 - Sensor readiness is interrupt-driven through GPIO DRDY lines:
@@ -84,14 +100,17 @@ git submodule update --init --recursive
 - `tmp102` task: `tskIDLE_PRIORITY + 1`
 - `bmp384` task: `tskIDLE_PRIORITY + 1`
 - `sam_m8q` task: `tskIDLE_PRIORITY + 1`
+- `rudder` task: `tskIDLE_PRIORITY + 1`
 - `sensor_log` task: `tskIDLE_PRIORITY + 1`
 
 ## Layout
-- `src/main.c`: boot + scheduler start.
+- `src/main.c`: boot + subsystem startup + scheduler start.
 - `src/sensors/sensor_tasks.c`: task creation and queue flow.
+- `src/actuators/actuator_tasks.c`: actuator init (`motor_init`, `servo_init`) and rudder task.
 - `src/sensors/*.c`: sensor drivers.
 - `src/platform/*.c`: TM4C bus drivers (`I2C`, `UART`, `SPI`, sensor IRQ GPIO).
 - `src/storage/*.c`: SD card driver, FatFs `diskio` glue, and SD log pipeline.
+- `inc/actuators/*.h`: actuator task interfaces.
 - `inc/sensors/*.h`: public sensor/task/sample interfaces.
 - `inc/storage/*.h`: SD card/log interfaces.
 - `src/third_party/bmp3/*`: Bosch BMP3 compensation API.
@@ -104,11 +123,12 @@ git submodule update --init --recursive
 
 ## Expected UART0 Output
 - Boot lines
-- Sensor task startup line
+- Sensor and actuator startup lines
 - Periodic `[TMP102] ...` lines
 - Periodic `[BMP384] ...` lines
 - Periodic `[ICM20948] ...` lines
 - Periodic `[SAM-M8Q] ...` lines
+- Periodic `[RUDDER] angle=...` lines at sweep endpoints
 
 ## Host build (sanity only)
 ```powershell
@@ -116,4 +136,3 @@ cmake -S . -B build-hw-test
 cmake --build build-hw-test
 .\build-hw-test\Debug\hardware_test_hello.exe
 ```
-
