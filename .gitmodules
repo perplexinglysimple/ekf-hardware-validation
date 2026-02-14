@@ -1,0 +1,3 @@
+[submodule "stateEstimator"]
+	path = stateEstimator
+	url = https://github.com/perplexinglysimple/stateEstimator.git

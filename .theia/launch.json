@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "hardware_test",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "hardware_test",
+                "resourceId": "/hardware_test"
+            }
+        }
+    ]
+}

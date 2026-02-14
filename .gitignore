@@ -1,0 +1,43 @@
+# hardware-test scoped ignores
+
+# CCS generated build output
+Debug/
+Release/
+**/Debug/
+**/Release/
+
+# CCS local workspace/project metadata
+.settings/
+*.launch
+
+# CMake/ninja artifacts if someone builds in-tree here
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+Makefile
+build.ninja
+.ninja_deps
+.ninja_log
+
+# Local binaries and objects
+*.obj
+*.o
+*.d
+*.out
+*.elf
+*.axf
+*.map
+*.bin
+*.hex
+*.exe
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Runtime SD log output if copied into repo tree
+logs/
+
+references/**
